@@ -1,0 +1,7 @@
+<resources>
+	<color name="colorPrimary">#FF9100</color>
+	<color name="colorPrimaryDark">#FF9100</color>
+	<color name="colorAccent">#FF9100</color>
+	<color name="colorControlHighlight">#FF9100</color>
+	<color name="colorControlNormal">#FF9100</color>
+</resources>
