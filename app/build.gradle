@@ -3,19 +3,40 @@ plugins {
 }
 
 android {
+	namespace 'com.vcode.mini'
 	compileSdk 34
-	
+
 	useLibrary 'org.apache.http.legacy'
-	
+
 	defaultConfig {
-		applicationId "com.vcode.mini"
-		namespace "com.vcode.mini"
-		minSdkVersion 21
-		targetSdkVersion 34
-		versionCode 9
-		versionName "1.9"
+		applicationId 'com.vcode.mini'
+		minSdk 21
+		targetSdk 34
+		versionCode 11
+		versionName '2.11'
 	}
-	
+
+	compileOptions {
+		sourceCompatibility JavaVersion.VERSION_1_8
+		targetCompatibility JavaVersion.VERSION_1_8
+	}
+
+	buildFeatures {
+		buildConfig false
+	}
+
+	// The on-device build runs libaapt2.so straight from nativeLibraryDir,
+	// so the native libs must be extracted at install time.
+	packaging {
+		jniLibs {
+			useLegacyPackaging true
+		}
+	}
+
+	lint {
+		abortOnError false
+	}
+
 	buildTypes {
 		release {
 			minifyEnabled false
@@ -25,6 +46,7 @@ android {
 }
 
 dependencies {
+	// On-device build tools: ECJ, D8/R8 and the pre-Oreo ApkSigner (see app/libs).
 	implementation fileTree(dir: 'libs', include: ['*.jar'])
 	implementation 'androidx.appcompat:appcompat:1.7.1'
 	implementation 'com.google.android.material:material:1.12.0'
