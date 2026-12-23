@@ -3,13 +3,13 @@ plugins {
 }
 
 android {
-	namespace 'com.vcode.mini'
+	namespace 'com.pockide.environment'
 	compileSdk 34
 
 	useLibrary 'org.apache.http.legacy'
 
 	defaultConfig {
-		applicationId 'com.vcode.mini'
+		applicationId 'com.pockide.environment'
 		minSdk 21
 		targetSdk 34
 		versionCode 11

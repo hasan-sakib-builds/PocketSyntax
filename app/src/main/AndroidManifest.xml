@@ -1,7 +1,7 @@
 
 <manifest
 	xmlns:android="http://schemas.android.com/apk/res/android"
-	package="com.vcode.mini">
+	package="com.pockide.environment">
 	<uses-permission android:name="android.permission.INTERNET" />
 	<application
 		android:allowBackup="true"
@@ -29,7 +29,7 @@
 			android:theme="@style/AppTheme.DebugActivity" />
 		<provider
 			android:name="androidx.startup.InitializationProvider"
-			android:authorities="com.vcode.mini.androidx-startup"
+			android:authorities="com.pockide.environment.androidx-startup"
 			android:exported="false">
 			<meta-data
 				android:name="androidx.lifecycle.ProcessLifecycleInitializer"
