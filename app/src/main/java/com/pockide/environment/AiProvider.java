@@ -80,11 +80,21 @@ abstract class AiProvider {
 	static final class AiError extends Exception {
 		final int code;
 		final boolean retry;
+		/** From the Retry-After header; 0 when unknown. */
+		final long retryAfterMs;
+		/** The daily quota is used up: waiting a few seconds will not help. */
+		final boolean daily;
 
 		AiError(int code, String message, boolean retry) {
+			this(code, message, retry, 0, false);
+		}
+
+		AiError(int code, String message, boolean retry, long retryAfterMs, boolean daily) {
 			super(message);
 			this.code = code;
 			this.retry = retry;
+			this.retryAfterMs = retryAfterMs;
+			this.daily = daily;
 		}
 	}
 
@@ -210,6 +220,15 @@ abstract class AiProvider {
 	}
 
 	static AiError httpError(int code, String m) {
+		return httpError(code, m, 0);
+	}
+
+	/** True when a rate-limit message says the limit is per day (OpenRouter, Groq and Gemini all word it differently). */
+	static boolean isDailyLimit(String low) {
+		return low.contains("per day") || low.contains("perday") || low.contains("per-day") || low.contains("daily") || low.contains("(rpd)") || low.contains("(tpd)");
+	}
+
+	static AiError httpError(int code, String m, long retryAfterMs) {
 		String low = m == null ? "" : m.toLowerCase(Locale.ROOT);
 		if (code == 401 || (code == 400 && (low.contains("api key") || low.contains("api_key")))) {
 			return new AiError(code, "The API key was rejected (HTTP " + code + "). Create a new key at the provider, paste it with no spaces and save again.\n" + m, false);
@@ -218,8 +237,12 @@ abstract class AiProvider {
 		if (code == 403) return new AiError(code, "Access denied (HTTP 403). The key may lack permission for this model or region.\n" + m, false);
 		if (code == 404 && low.contains("tool")) return new AiError(code, "This model does not support tool calling. Pick another model from the list.\n" + m, false);
 		if (code == 404) return new AiError(code, "Model or URL not found (HTTP 404). Check the base URL and the model name.\n" + m, false);
-		if (code == 429) return new AiError(code, "Rate limit or quota reached (HTTP 429). Wait a minute, or switch model.\n" + m, true);
-		if (code >= 500) return new AiError(code, "The provider had an error (HTTP " + code + "). Try again or pick another model.\n" + m, true);
+		if (code == 429) {
+			boolean daily = isDailyLimit(low);
+			if (daily) return new AiError(code, "Daily limit reached (HTTP 429). It resets at midnight UTC. Add a backup provider in AI settings, or switch model.\n" + m, false, retryAfterMs, true);
+			return new AiError(code, "Rate limit reached (HTTP 429). Wait a minute, or switch model.\n" + m, true, retryAfterMs, false);
+		}
+		if (code >= 500) return new AiError(code, "The provider had an error (HTTP " + code + "). Try again or pick another model.\n" + m, true, retryAfterMs, false);
 		return new AiError(code, m + " (HTTP " + code + ")", false);
 	}
 
@@ -233,7 +256,7 @@ abstract class AiProvider {
 		} catch (JSONException ignored) {
 		}
 		String err = j == null ? "" : errorMessage(j);
-		if (r.code >= 400 || err.length() > 0) throw httpError(r.code, err.length() > 0 ? err : errorText(t));
+		if (r.code >= 400 || err.length() > 0) throw httpError(r.code, err.length() > 0 ? err : errorText(t), r.retryAfterMs);
 		if (j == null) throw new AiError(r.code, "Unexpected reply (HTTP " + r.code + "): " + errorText(t), false);
 		return j;
 	}
@@ -387,10 +410,15 @@ abstract class AiProvider {
 					if (parts == null) {
 						parts = new JSONArray();
 						if (m.text.length() > 0) parts.put(new JSONObject().put("text", m.text));
+						boolean first = true;
 						for (Call c : m.calls) {
 							JSONObject fc = new JSONObject().put("name", c.name).put("args", parseArgs(c.args));
 							if (c.apiId.length() > 0) fc.put("id", c.apiId);
-							parts.put(new JSONObject().put("functionCall", fc));
+							JSONObject part = new JSONObject().put("functionCall", fc);
+							// This turn was written by another provider (a fallback): Gemini 3 wants a signature, this value skips the check.
+							if (first) part.put("thoughtSignature", "skip_thought_signature_validator");
+							first = false;
+							parts.put(part);
 						}
 					}
 					if (parts.length() > 0) addContent(contents, "model", parts);

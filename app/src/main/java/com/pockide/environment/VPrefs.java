@@ -4,6 +4,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 
 /** User settings and per-project session (open tabs, recent files), persisted in SharedPreferences. */
@@ -53,6 +56,70 @@ final class VPrefs {
 	}
 
 	/** One key per provider host, so switching providers never sends the wrong key. */
+	// ---------------------------------------------------------------- backup providers and daily request counter
+
+	/** Backup providers, each {base, key, model}. The agent tries them in this order when the main one fails. */
+	ArrayList<String[]> aiBackups() {
+		ArrayList<String[]> out = new ArrayList<String[]>();
+		try {
+			JSONArray a = new JSONArray(sp.getString("aiBackups", "[]"));
+			for (int i = 0; i < a.length(); i++) {
+				JSONObject o = a.optJSONObject(i);
+				if (o == null) continue;
+				out.add(new String[]{o.optString("base"), o.optString("key"), o.optString("model")});
+			}
+		} catch (Exception ignored) {
+		}
+		return out;
+	}
+
+	void setAiBackups(java.util.List<String[]> list) {
+		try {
+			JSONArray a = new JSONArray();
+			for (String[] b : list) a.put(new JSONObject().put("base", b[0]).put("key", b[1]).put("model", b[2]));
+			sp.edit().putString("aiBackups", a.toString()).apply();
+		} catch (Exception ignored) {
+		}
+	}
+
+	/** Main provider first, then the backups that are filled in. */
+	ArrayList<AiChain.Profile> aiProfiles() {
+		ArrayList<AiChain.Profile> out = new ArrayList<AiChain.Profile>();
+		out.add(new AiChain.Profile(aiBase, aiKey, aiModel));
+		for (String[] b : aiBackups()) {
+			if (b[0].trim().length() > 0 && b[2].trim().length() > 0) out.add(new AiChain.Profile(b[0], Agent.cleanKey(b[1]), b[2]));
+		}
+		return out;
+	}
+
+	private static String today() {
+		java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US);
+		f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+		return f.format(new java.util.Date());
+	}
+
+	private static String useKey(String base, String model) {
+		return "aiUse@" + hostOf(base) + "|" + (model == null ? "" : model.trim());
+	}
+
+	/** Requests sent today (UTC day, failed ones included) to this provider and model. */
+	int usedToday(String base, String model) {
+		String v = sp.getString(useKey(base, model), "");
+		String t = today();
+		if (!v.startsWith(t + ":")) return 0;
+		try {
+			return Integer.parseInt(v.substring(t.length() + 1));
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
+	int countRequest(String base, String model) {
+		int n = usedToday(base, model) + 1;
+		sp.edit().putString(useKey(base, model), today() + ":" + n).apply();
+		return n;
+	}
+
 	String keyFor(String base) {
 		String k = sp.getString("aiKey@" + hostOf(base), "");
 		return k.length() == 0 && hostOf(base).equals(hostOf(aiBase)) ? aiKey : k;

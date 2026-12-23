@@ -47,11 +47,18 @@ final class AiNet {
 		final int code;
 		final String body;
 		final String route;
+		/** From the Retry-After header; 0 when the server did not say. */
+		final long retryAfterMs;
 
 		Resp(int code, String body, String route) {
+			this(code, body, route, 0);
+		}
+
+		Resp(int code, String body, String route, long retryAfterMs) {
 			this.code = code;
 			this.body = body;
 			this.route = route;
+			this.retryAfterMs = retryAfterMs;
 		}
 	}
 
@@ -131,10 +138,21 @@ final class AiNet {
 			}
 			int code = c.getResponseCode();
 			String txt = readAll(code >= 400 ? c.getErrorStream() : c.getInputStream());
-			return new Resp(code, txt, "system DNS");
+			return new Resp(code, txt, "system DNS", retryAfter(c.getHeaderField("Retry-After")));
 		} finally {
 			conn = null;
 			c.disconnect();
+		}
+	}
+
+	/** Retry-After as milliseconds (the seconds form only); 0 when missing or not a number. */
+	static long retryAfter(String v) {
+		if (v == null) return 0;
+		try {
+			double sec = Double.parseDouble(v.trim());
+			return sec > 0 && sec < 86400 ? (long) (sec * 1000) : 0;
+		} catch (NumberFormatException e) {
+			return 0;
 		}
 	}
 
@@ -240,6 +258,7 @@ final class AiNet {
 			int code;
 			boolean chunked = false;
 			long clen = -1;
+			long retryMs = 0;
 			ByteArrayOutputStream bo = new ByteArrayOutputStream();
 			try {
 				String[] sp = status.split(" ");
@@ -252,6 +271,7 @@ final class AiNet {
 					String v = line.substring(ci + 1).trim();
 					if (k.equals("transfer-encoding") && v.toLowerCase(Locale.ROOT).contains("chunked")) chunked = true;
 					else if (k.equals("content-length")) clen = Long.parseLong(v);
+					else if (k.equals("retry-after")) retryMs = retryAfter(v);
 				}
 				if (chunked) {
 					while (bo.size() < 4000000) {
@@ -276,7 +296,7 @@ final class AiNet {
 			} catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
 				throw new IOException("bad HTTP framing");
 			}
-			return new Resp(code, new String(bo.toByteArray(), "UTF-8"), "secure DNS " + ip);
+			return new Resp(code, new String(bo.toByteArray(), "UTF-8"), "secure DNS " + ip, retryMs);
 		} finally {
 			sock = null;
 			try {

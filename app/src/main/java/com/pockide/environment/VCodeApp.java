@@ -1990,6 +1990,7 @@ final class VCodeApp {
 					saveAll(false);
 					buildSheet();
 				})
+				.action(Ic.BOX, "Add library", "Search Maven Central and add it to build.gradle", false, () -> libraryPicker())
 				.action(Ic.ZIP, "Export project", ".poc or ZIP backup", false, () -> exportZip(project))
 				.action(Ic.GEAR, "Settings", "Theme, font and editor options", false, () -> settingsDialog())
 				.divider()
@@ -3570,6 +3571,12 @@ final class VCodeApp {
 		});
 		c.addView(test);
 		c.addView(verdict);
+		c.addView(sectionLabel("Backup providers"));
+		TextView bk = textBtn("Backup providers (" + prefs.aiBackups().size() + "): used automatically when this one fails", false, v -> aiBackups());
+		c.addView(bk);
+		TextView usage = tv(aiUsageText(), 11, th.muted);
+		usage.setPadding(dp(14), dp(2), dp(14), 0);
+		c.addView(usage);
 		TextView note = tv("If chat fails, tap Network check: it shows whether permission, DNS, the connection or the key is the problem. Pick a model that supports tool calling. Gemini keys: aistudio.google.com/apikey", 12, th.muted);
 		note.setPadding(0, dp(10), 0, 0);
 		c.addView(note);
@@ -3584,6 +3591,113 @@ final class VCodeApp {
 			prefs.save();
 			toast("Saved");
 		}).setNegativeButton("Cancel", null).show();
+	}
+
+	/** "Requests today" per provider, so a free limit does not come as a surprise. */
+	private String aiUsageText() {
+		StringBuilder sb = new StringBuilder("Requests today (UTC):");
+		for (AiChain.Profile p : prefs.aiProfiles()) {
+			if (p.base.length() == 0) continue;
+			sb.append("\n").append(p.label()).append(": ").append(prefs.usedToday(p.base, p.model));
+			if (p.isFreeModel()) sb.append(" (free models: about 50 a day)");
+		}
+		return sb.toString();
+	}
+
+	private void aiBackups() {
+		final ArrayList<String[]> list = prefs.aiBackups();
+		ArrayList<String> items = new ArrayList<String>();
+		for (String[] b : list) {
+			AiChain.Profile p = new AiChain.Profile(b[0], b[1], b[2]);
+			items.add(p.label() + "  (" + prefs.usedToday(p.base, p.model) + " today)");
+		}
+		if (list.size() < 3) items.add("+ Add a backup provider");
+		dlg("Backup providers").setItems(items.toArray(new String[0]), (x, w) -> aiBackupEditor(w < list.size() ? w : -1))
+				.setNegativeButton("Close", null).show();
+	}
+
+	private void aiBackupEditor(final int index) {
+		final ArrayList<String[]> list = prefs.aiBackups();
+		String[] cur = index >= 0 && index < list.size() ? list.get(index) : new String[]{"", "", ""};
+		LinearLayout c = new LinearLayout(act);
+		c.setOrientation(LinearLayout.VERTICAL);
+		final EditText base = input("Base URL");
+		base.setText(cur[0]);
+		final EditText key = input("API key");
+		key.setText(cur[1]);
+		key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+		final EditText model = input("Model id");
+		model.setText(cur[2]);
+		c.addView(sectionLabel("Provider"));
+		HorizontalScrollView hs = new HorizontalScrollView(act);
+		hs.setHorizontalScrollBarEnabled(false);
+		LinearLayout pr = new LinearLayout(act);
+		String[][] presets = {{"Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"}, {"Gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-flash-latest"},
+				{"DeepSeek", "https://api.deepseek.com", "deepseek-chat"}, {"OpenRouter", "https://openrouter.ai/api/v1", ""}};
+		for (final String[] ps : presets) {
+			TextView ch = chip(ps[0], false, v -> {
+				base.setText(ps[1]);
+				key.setText(prefs.keyFor(ps[1]));
+				model.setText(ps[2]);
+			});
+			LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+			lp.rightMargin = dp(6);
+			pr.addView(ch, lp);
+		}
+		hs.addView(pr);
+		c.addView(hs);
+		LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
+		fl.topMargin = dp(8);
+		c.addView(base, fl);
+		c.addView(sectionLabel("API key (stays on this phone)"));
+		c.addView(key);
+		c.addView(sectionLabel("Model"));
+		c.addView(model);
+		c.addView(textBtn("Pick from list", false, v -> {
+			toast("Loading models…");
+			final String b = base.getText().toString().trim(), k = key.getText().toString().trim();
+			new Thread(() -> {
+				try {
+					final ArrayList<String> ids = Agent.listModels(b, k);
+					main.post(() -> {
+						if (ids.isEmpty()) {
+							toast("No models returned");
+							return;
+						}
+						dlg("Pick model (" + ids.size() + ")").setItems(ids.toArray(new String[0]), (x, w) -> model.setText(ids.get(w))).show();
+					});
+				} catch (final Exception ex) {
+					main.post(() -> toast("Failed: " + ex.getMessage()));
+				}
+			}).start();
+		}));
+		TextView note = tv("The agent switches to a backup when the main provider hits a limit, runs out of quota or goes down. Pick a model that supports tool calling. Free keys: Groq console.groq.com, Gemini aistudio.google.com/apikey.", 12, th.muted);
+		note.setPadding(0, dp(10), 0, 0);
+		c.addView(note);
+		ScrollView sv = new ScrollView(act);
+		sv.addView(c);
+		AlertDialog.Builder b = dlg(index >= 0 ? "Edit backup" : "Add backup").setView(pad(sv)).setPositiveButton("Save", (d, w) -> {
+			String bs = base.getText().toString().trim(), md = model.getText().toString().trim();
+			String ky = Agent.cleanKey(key.getText().toString());
+			if (bs.length() == 0 || md.length() == 0) {
+				toast("Base URL and model are needed");
+				return;
+			}
+			String[] nb = new String[]{bs, ky, md};
+			if (index >= 0 && index < list.size()) list.set(index, nb);
+			else list.add(nb);
+			prefs.setAiBackups(list);
+			if (ky.length() > 0) prefs.rememberKey(bs, ky);
+			toast("Backup saved");
+		}).setNegativeButton("Cancel", null);
+		if (index >= 0 && index < list.size()) {
+			b.setNeutralButton("Remove", (d, w) -> {
+				list.remove(index);
+				prefs.setAiBackups(list);
+				toast("Removed");
+			});
+		}
+		b.show();
 	}
 
 	// ------------------------------------------------------------------ build sheet
@@ -3873,8 +3987,85 @@ final class VCodeApp {
 			GitHubBuild.saveToken(act, tk);
 			buildEditToken = false;
 			saveAll(false);
-			GitHubBuild.start(act, project, tk);
+			startBuildChecked(tk);
 		}), bp);
+	}
+
+	private void libraryPicker() {
+		if (project == null) return;
+		final File gradle = MavenLibs.gradleFile(project);
+		if (gradle == null) {
+			toast("No build.gradle with a dependencies block in this project");
+			return;
+		}
+		final EditText q = input("Library name, or group:artifact");
+		LinearLayout c = new LinearLayout(act);
+		c.setOrientation(LinearLayout.VERTICAL);
+		c.addView(q);
+		TextView n = tv("Adds to " + Fs.rel(project, gradle) + ". Examples: okhttp, glide, com.squareup.retrofit2:retrofit. Libraries come from Maven Central and Google Maven.", 12, th.muted);
+		n.setPadding(0, dp(8), 0, 0);
+		c.addView(n);
+		dlg("Add library").setView(pad(c)).setPositiveButton("Search", (d, w) -> {
+			final String query = q.getText().toString().trim();
+			if (query.length() == 0) return;
+			toast("Searching…");
+			new Thread(() -> {
+				try {
+					final ArrayList<MavenLibs.Hit> hits = MavenLibs.search(query);
+					main.post(() -> {
+						if (hits.isEmpty()) {
+							toast("Nothing found");
+							return;
+						}
+						String[] items = new String[hits.size()];
+						for (int i = 0; i < items.length; i++) items[i] = hits.get(i).artifact + " " + hits.get(i).version + "\n" + hits.get(i).group;
+						dlg("Pick a library").setItems(items, (x, i) -> addLibrary(gradle, hits.get(i))).show();
+					});
+				} catch (final Exception ex) {
+					main.post(() -> toast("Search failed: " + ex.getMessage()));
+				}
+			}).start();
+		}).setNegativeButton("Cancel", null).show();
+	}
+
+	private void addLibrary(final File gradle, final MavenLibs.Hit hit) {
+		final String line = MavenLibs.line(gradle, hit.coord());
+		dlg("Add " + hit.artifact + "?").setMessage(line + "\n\nwill be added to " + Fs.rel(project, gradle) + ".")
+				.setPositiveButton("Add", (d, w) -> {
+					saveAll(false);
+					String text = Fs.read(gradle);
+					String out = MavenLibs.insert(text, line, hit.group, hit.artifact);
+					if (out == null) {
+						toast("Already in " + gradle.getName());
+						return;
+					}
+					Fs.write(gradle, out);
+					invalidateCache();
+					ArrayList<File> l = new ArrayList<File>();
+					l.add(gradle);
+					reloadDocsFromDisk(l);
+					refreshExplorer();
+					toast("Added " + hit.artifact + " " + hit.version);
+				}).setNegativeButton("Cancel", null).show();
+	}
+
+	/** The project is uploaded to GitHub for the build, so look for keys and private files first. */
+	private void startBuildChecked(final String token) {
+		final File proj = project;
+		toast("Checking the project…");
+		new Thread(() -> {
+			final ArrayList<SecretScan.Finding> found = SecretScan.scan(proj);
+			main.post(() -> {
+				if (found.isEmpty()) {
+					GitHubBuild.start(act, proj, token);
+					return;
+				}
+				dlg("Possible secrets in this project")
+						.setMessage(SecretScan.describe(found, 8) + "\n\nThe project is uploaded to GitHub for the build. Anyone can read a public repository. Remove or rotate these first, or upload anyway.")
+						.setPositiveButton("Upload anyway", (d, w) -> GitHubBuild.start(act, proj, token))
+						.setNegativeButton("Cancel", null).show();
+			});
+		}).start();
 	}
 
 	private void renderBuildLocalIdle() {
@@ -4004,7 +4195,7 @@ final class VCodeApp {
 				bar.addView(textBtn("Fix with AI", true, v -> {
 					buildDlg.dismiss();
 					aiPanel();
-					aiSubmit("The Android build failed on GitHub. Fix these errors by editing the project files, then tell me what you changed.\n\n" + log.summary());
+					aiSubmit("The Android build failed. Fix these errors by editing the project files, then tell me what you changed.\n\n" + log.summary());
 				}), half);
 			} else if (s.webUrl.length() > 0) {
 				bar.addView(textBtn("Open on GitHub", true, v -> act.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(s.webUrl)))), half);

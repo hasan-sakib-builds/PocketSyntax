@@ -41,6 +41,8 @@ final class Agent {
 			"]";
 
 	private static final int MAX_STEPS = 40;
+	/** Free models only allow a few dozen requests a day, so a task there gets fewer steps. */
+	private static final int MAX_STEPS_FREE = 16;
 	private static final int MAX_RESULT = 6000;
 
 	private final Host host;
@@ -51,6 +53,7 @@ final class Agent {
 	/** Provider + model the history belongs to; a change starts a fresh history (signatures and ids do not carry over). */
 	private String histKey = "";
 	volatile boolean cancelled;
+	private int maxSteps = MAX_STEPS;
 	/** The last real task; a short follow-up like "continue" gets it attached so the model does not wander. */
 	private String lastTask = "";
 
@@ -83,13 +86,14 @@ final class Agent {
 			if (user.trim().length() < 60 && lastTask.length() > 0) sent = user + "\n\n[Context: this continues the earlier task below. Do not re-read files you already read; make the edits now.]\n" + lastTask;
 			else lastTask = user.length() > 3000 ? user.substring(0, 3000) : user;
 			msgs.add(AiProvider.Msg.user(sent));
-			AiProvider provider = AiProvider.create(net, prefs.aiBase, prefs.aiKey, prefs.aiModel);
+			AiChain chain = new AiChain(prefs.aiProfiles(), System.currentTimeMillis());
+			maxSteps = chain.current().isFreeModel() ? MAX_STEPS_FREE : MAX_STEPS;
 			String system = system();
 			boolean finished = false;
-			for (int step = 0; step < MAX_STEPS && !cancelled; step++) {
+			for (int step = 0; step < maxSteps && !cancelled; step++) {
 				host.status(step == 0 ? "Thinking…" : "Working…");
 				compact();
-				AiProvider.Reply r = chat(provider, system);
+				AiProvider.Reply r = chat(chain, system);
 				msgs.add(AiProvider.Msg.model(r));
 				progressed = true;
 				if (r.text.trim().length() > 0) host.log("ai", r.text.trim());
@@ -106,12 +110,14 @@ final class Agent {
 						result = runTool(c);
 					}
 					String out = clip(result);
-					if (step >= MAX_STEPS - 6) out += "\n[Only " + (MAX_STEPS - 1 - step) + " steps left. Stop exploring: make the edits now and then reply with a short summary.]";
+					if (step >= maxSteps - 6) out += "\n[Only " + (maxSteps - 1 - step) + " steps left. Stop exploring: make the edits now and then reply with a short summary.]";
 					msgs.add(AiProvider.Msg.tool(c, out));
 				}
 			}
 			if (cancelled) host.log("info", "Stopped.");
-			else if (!finished) host.log("info", "Reached the " + MAX_STEPS + "-step limit. Send another message to continue.");
+			else if (!finished) host.log("info", "Reached the " + maxSteps + "-step limit. Send another message to continue.");
+			String note = quotaNote(chain);
+			if (note.length() > 0 && !cancelled) host.log("info", note);
 		} catch (Exception e) {
 			if (!progressed) truncate(mark);
 			if (cancelled) host.log("info", "Stopped.");
@@ -122,17 +128,49 @@ final class Agent {
 		}
 	}
 
-	private AiProvider.Reply chat(AiProvider p, String system) throws Exception {
-		for (int attempt = 0; ; attempt++) {
+	/**
+	 * One request with retries and fallback. A short rate limit is waited out (using the Retry-After header when there is one),
+	 * a daily limit, a bad key or an outage moves on to the next provider in the chain.
+	 */
+	private AiProvider.Reply chat(AiChain chain, String system) throws Exception {
+		int attempt = 0;
+		while (true) {
+			AiChain.Profile p = chain.current();
 			try {
-				return p.chat(system, msgs, new JSONArray(TOOLS));
+				AiProvider provider = chain.provider(net);
+				prefs.countRequest(p.base, p.model);
+				return provider.chat(system, msgs, new JSONArray(TOOLS));
 			} catch (AiProvider.AiError e) {
-				if (!e.retry || attempt >= 2 || cancelled) throw e;
-				long wait = attempt == 0 ? 3000 : 8000;
-				host.status((e.code == 0 ? "Slow connection" : "Busy (HTTP " + e.code + ")") + ", retrying in " + (wait / 1000) + "s…");
-				pause(wait);
+				if (cancelled) throw e;
+				long wait = AiChain.waitFor(e, attempt);
+				if (wait >= 0) {
+					host.status((e.code == 0 ? "Slow connection" : "Busy (HTTP " + e.code + ")") + ", retrying in " + Math.max(1, wait / 1000) + "s…");
+					attempt++;
+					pause(wait);
+					continue;
+				}
+				AiChain.block(p, e, System.currentTimeMillis());
+				String tried = chain.triedList();
+				if (!chain.next(System.currentTimeMillis())) {
+					if (chain.size() > 1) throw new AiProvider.AiError(e.code, e.getMessage() + "\n\nAll providers failed (" + tried + "). Check Backup providers in AI settings.", false, e.retryAfterMs, e.daily);
+					throw e;
+				}
+				attempt = 0;
+				String why = e.daily ? "daily limit reached" : e.code == 429 ? "rate limited" : e.code == 0 ? "no connection" : "HTTP " + e.code;
+				host.log("info", p.label() + ": " + why + ". Switching to " + chain.current().label() + ".");
+				host.status("Switching provider…");
 			}
 		}
+	}
+
+	/** A heads-up when a free model is close to its daily limit. */
+	private String quotaNote(AiChain chain) {
+		AiChain.Profile p = chain.current();
+		int n = prefs.usedToday(p.base, p.model);
+		if (p.isFreeModel() && n >= 40) {
+			return "Requests today on " + p.label() + ": " + n + ". OpenRouter free models allow about 50 a day (1,000 after a one-time $10 credit purchase). Add a backup provider in AI settings.";
+		}
+		return "";
 	}
 
 	private void pause(long ms) throws InterruptedException {
