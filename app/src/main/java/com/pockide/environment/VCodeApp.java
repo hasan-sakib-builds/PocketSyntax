@@ -1994,6 +1994,7 @@ final class VCodeApp {
 					saveAll(false);
 					buildSheet();
 				})
+				.action(Ic.DESKTOP, "Design layout", "Drag-and-drop editor for the open .xml layout", false, () -> openDesigner())
 				.action(Ic.BOX, "Add library", "Search Maven Central and add it to build.gradle", false, () -> libraryPicker())
 				.action(Ic.ZIP, "Export project", ".poc or ZIP backup", false, () -> exportZip(project))
 				.action(Ic.GEAR, "Settings", "Theme, font and editor options", false, () -> settingsDialog())
@@ -2087,6 +2088,23 @@ final class VCodeApp {
 			e.setPadding(dp(16), dp(16), dp(16), dp(16));
 			xmlHost.addView(e);
 		}
+	}
+
+	/** Menu entry: opens the XML split with the designer on, for the layout that is open in the editor. */
+	private void openDesigner() {
+		Pane p = pane();
+		if (p == null || p.doc == null || !XmlPreview.isXml(p.doc.name())) {
+			toast("Open an .xml layout file first");
+			return;
+		}
+		if (!designAvailable(p.ed.fullText(), p.doc.file)) {
+			toast("This XML is not a layout, or it has an error");
+			return;
+		}
+		xmlDesign = true;
+		designRetry = 0;
+		if (xmlSplit) renderXml();
+		else toggleXml();
 	}
 
 	private boolean designAvailable(String text, File f) {
