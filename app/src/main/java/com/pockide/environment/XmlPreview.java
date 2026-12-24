@@ -40,6 +40,8 @@ import java.util.Locale;
 final class XmlPreview {
 	private static final class Node {
 		String tag;
+		/** Position among all elements in document order. The designer maps views back to XML with it. */
+		int idx;
 		Node parent;
 		final HashMap<String, String> a = new HashMap<String, String>();
 		final ArrayList<Node> kids = new ArrayList<Node>();
@@ -92,10 +94,12 @@ final class XmlPreview {
 		XmlPullParser p = Xml.newPullParser();
 		p.setInput(new StringReader(xml));
 		Node root = null, cur = null;
+		int count = 0;
 		int ev = p.getEventType();
 		while (ev != XmlPullParser.END_DOCUMENT) {
 			if (ev == XmlPullParser.START_TAG) {
 				Node n = new Node();
+				n.idx = count++;
 				String t = p.getName();
 				n.tag = t.substring(t.lastIndexOf('.') + 1);
 				n.parent = cur;
@@ -310,6 +314,7 @@ final class XmlPreview {
 
 	private View build(Node n, Node parent) throws Exception {
 		View v = make(n);
+		v.setTag(Integer.valueOf(n.idx));
 		apply(v, n);
 		String idv = n.a.get("id");
 		if (idv != null && idv.indexOf('/') > 0) {

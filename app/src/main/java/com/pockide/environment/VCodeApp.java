@@ -104,6 +104,10 @@ final class VCodeApp {
 	private ImageView aiSend;
 	private boolean aiBusy, aiAuto;
 	private ScrollView xmlHost;
+	private XmlDesigner xmlDesigner;
+	private File xmlDesignerFile;
+	private boolean xmlDesign;
+	private int designRetry;
 	private final Runnable xmlRender = new Runnable() {
 		@Override
 		public void run() {
@@ -2030,7 +2034,11 @@ final class VCodeApp {
 		split = false;
 		livePreview = false;
 		xmlSplit = !xmlSplit;
-		if (!xmlSplit) xmlHost = null;
+		if (!xmlSplit) {
+			xmlHost = null;
+			xmlDesigner = null;
+			xmlDesign = false;
+		}
 		saveAll(false);
 		buildPanes();
 		refreshTabs();
@@ -2046,6 +2054,8 @@ final class VCodeApp {
 	/** Re-renders the Android layout shown in the right pane from the left editor's current text. */
 	private void renderXml() {
 		if (!xmlSplit || xmlHost == null || panes[0] == null) return;
+		Doc d0 = panes[0].doc;
+		if (xmlDesign && d0 != null && XmlPreview.isXml(d0.name()) && renderDesigner(d0)) return;
 		xmlHost.removeAllViews();
 		Doc d = panes[0].doc;
 		if (d == null || !XmlPreview.isXml(d.name())) {
@@ -2059,6 +2069,16 @@ final class VCodeApp {
 			FrameLayout frame = new FrameLayout(act);
 			frame.setBackgroundColor(Color.WHITE);
 			frame.addView(v);
+			if (designAvailable(panes[0].ed.fullText(), d.file)) {
+				TextView db = textBtn("Design", true, vv -> {
+					xmlDesign = true;
+					designRetry = 0;
+					renderXml();
+				});
+				FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+				dlp.setMargins(0, dp(6), dp(6), 0);
+				frame.addView(db, dlp);
+			}
 			xmlHost.addView(frame, new FrameLayout.LayoutParams(-1, -1));
 		} catch (Throwable ex) {
 			String m = ex.getMessage() == null ? ex.toString() : ex.getMessage();
@@ -2067,6 +2087,73 @@ final class VCodeApp {
 			e.setPadding(dp(16), dp(16), dp(16), dp(16));
 			xmlHost.addView(e);
 		}
+	}
+
+	private boolean designAvailable(String text, File f) {
+		try {
+			XmlDoc x = XmlDoc.parse(text);
+			return XmlDoc.looksLikeLayout(x.root.tag, f == null ? "" : f.getPath());
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	/** Shows the drag-and-drop designer in the right pane. Returns false to fall back to the plain preview. */
+	private boolean renderDesigner(final Doc d) {
+		final String text = panes[0].ed.fullText();
+		if (xmlDesigner != null && xmlDesigner.getParent() == xmlHost && d.file != null && d.file.equals(xmlDesignerFile)) {
+			if (!xmlDesigner.matches(text)) xmlDesigner.sync(text);
+			return true;
+		}
+		if (!designAvailable(text, d.file)) {
+			xmlDesign = false;
+			return false;
+		}
+		int h = xmlHost.getHeight();
+		if (h <= 0) {
+			if (designRetry++ < 5) {
+				xmlHost.post(xmlRender);
+				return true;
+			}
+			xmlDesign = false;
+			return false;
+		}
+		xmlHost.removeAllViews();
+		xmlDesignerFile = d.file;
+		xmlDesigner = new XmlDesigner(act, th, new XmlDesigner.Host() {
+			@Override
+			public AlertDialog.Builder dialog(String title) {
+				return dlg(title);
+			}
+
+			@Override
+			public void toast(String m) {
+				VCodeApp.this.toast(m);
+			}
+
+			@Override
+			public void apply(String xml) {
+				Pane p = panes[0];
+				if (p == null || p.ed == null) return;
+				android.text.Editable e = p.ed.getText();
+				e.replace(0, e.length(), xml);
+			}
+
+			@Override
+			public File file() {
+				return panes[0] == null || panes[0].doc == null ? null : panes[0].doc.file;
+			}
+
+			@Override
+			public void closeDesigner() {
+				xmlDesign = false;
+				xmlDesigner = null;
+				renderXml();
+			}
+		});
+		xmlHost.addView(xmlDesigner, new FrameLayout.LayoutParams(-1, h));
+		xmlDesigner.load(text);
+		return true;
 	}
 
 	/** Runs an action on the active editor, or says why it can't. */
