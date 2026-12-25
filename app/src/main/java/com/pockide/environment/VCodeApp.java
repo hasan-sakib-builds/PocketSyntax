@@ -104,10 +104,6 @@ final class VCodeApp {
 	private ImageView aiSend;
 	private boolean aiBusy, aiAuto;
 	private ScrollView xmlHost;
-	private XmlDesigner xmlDesigner;
-	private File xmlDesignerFile;
-	private boolean xmlDesign;
-	private int designRetry;
 	private final Runnable xmlRender = new Runnable() {
 		@Override
 		public void run() {
@@ -2035,11 +2031,7 @@ final class VCodeApp {
 		split = false;
 		livePreview = false;
 		xmlSplit = !xmlSplit;
-		if (!xmlSplit) {
-			xmlHost = null;
-			xmlDesigner = null;
-			xmlDesign = false;
-		}
+		if (!xmlSplit) xmlHost = null;
 		saveAll(false);
 		buildPanes();
 		refreshTabs();
@@ -2055,8 +2047,6 @@ final class VCodeApp {
 	/** Re-renders the Android layout shown in the right pane from the left editor's current text. */
 	private void renderXml() {
 		if (!xmlSplit || xmlHost == null || panes[0] == null) return;
-		Doc d0 = panes[0].doc;
-		if (xmlDesign && d0 != null && XmlPreview.isXml(d0.name()) && renderDesigner(d0)) return;
 		xmlHost.removeAllViews();
 		Doc d = panes[0].doc;
 		if (d == null || !XmlPreview.isXml(d.name())) {
@@ -2071,11 +2061,7 @@ final class VCodeApp {
 			frame.setBackgroundColor(Color.WHITE);
 			frame.addView(v);
 			if (designAvailable(panes[0].ed.fullText(), d.file)) {
-				TextView db = textBtn("Design", true, vv -> {
-					xmlDesign = true;
-					designRetry = 0;
-					renderXml();
-				});
+				TextView db = textBtn("Design", true, vv -> openDesigner());
 				FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
 				dlp.setMargins(0, dp(6), dp(6), 0);
 				frame.addView(db, dlp);
@@ -2090,23 +2076,6 @@ final class VCodeApp {
 		}
 	}
 
-	/** Menu entry: opens the XML split with the designer on, for the layout that is open in the editor. */
-	private void openDesigner() {
-		Pane p = pane();
-		if (p == null || p.doc == null || !XmlPreview.isXml(p.doc.name())) {
-			toast("Open an .xml layout file first");
-			return;
-		}
-		if (!designAvailable(p.ed.fullText(), p.doc.file)) {
-			toast("This XML is not a layout, or it has an error");
-			return;
-		}
-		xmlDesign = true;
-		designRetry = 0;
-		if (xmlSplit) renderXml();
-		else toggleXml();
-	}
-
 	private boolean designAvailable(String text, File f) {
 		try {
 			XmlDoc x = XmlDoc.parse(text);
@@ -2116,29 +2085,20 @@ final class VCodeApp {
 		}
 	}
 
-	/** Shows the drag-and-drop designer in the right pane. Returns false to fall back to the plain preview. */
-	private boolean renderDesigner(final Doc d) {
-		final String text = panes[0].ed.fullText();
-		if (xmlDesigner != null && xmlDesigner.getParent() == xmlHost && d.file != null && d.file.equals(xmlDesignerFile)) {
-			if (!xmlDesigner.matches(text)) xmlDesigner.sync(text);
-			return true;
+	/** Opens the full-screen visual designer for the layout that is open in the editor. */
+	private void openDesigner() {
+		final Pane p = pane();
+		if (p == null || p.doc == null || !XmlPreview.isXml(p.doc.name())) {
+			toast("Open an .xml layout file first");
+			return;
 		}
-		if (!designAvailable(text, d.file)) {
-			xmlDesign = false;
-			return false;
+		final String text = p.ed.fullText();
+		if (!designAvailable(text, p.doc.file)) {
+			toast("This XML is not a layout, or it has an error");
+			return;
 		}
-		int h = xmlHost.getHeight();
-		if (h <= 0) {
-			if (designRetry++ < 5) {
-				xmlHost.post(xmlRender);
-				return true;
-			}
-			xmlDesign = false;
-			return false;
-		}
-		xmlHost.removeAllViews();
-		xmlDesignerFile = d.file;
-		xmlDesigner = new XmlDesigner(act, th, new XmlDesigner.Host() {
+		final android.app.Dialog dialog = new android.app.Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+		final XmlDesigner designer = new XmlDesigner(act, th, new XmlDesigner.Host() {
 			@Override
 			public AlertDialog.Builder dialog(String title) {
 				return dlg(title);
@@ -2151,27 +2111,29 @@ final class VCodeApp {
 
 			@Override
 			public void apply(String xml) {
-				Pane p = panes[0];
-				if (p == null || p.ed == null) return;
+				if (p.ed == null) return;
 				android.text.Editable e = p.ed.getText();
 				e.replace(0, e.length(), xml);
 			}
 
 			@Override
 			public File file() {
-				return panes[0] == null || panes[0].doc == null ? null : panes[0].doc.file;
+				return p.doc == null ? null : p.doc.file;
 			}
 
 			@Override
-			public void closeDesigner() {
-				xmlDesign = false;
-				xmlDesigner = null;
-				renderXml();
+			public void close() {
+				dialog.dismiss();
 			}
 		});
-		xmlHost.addView(xmlDesigner, new FrameLayout.LayoutParams(-1, h));
-		xmlDesigner.load(text);
-		return true;
+		dialog.setContentView(designer);
+		dialog.setOnDismissListener(d -> {
+			saveAll(false);
+			scheduleXml();
+		});
+		dialog.show();
+		if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		designer.load(text);
 	}
 
 	/** Runs an action on the active editor, or says why it can't. */
