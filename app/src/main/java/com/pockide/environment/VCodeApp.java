@@ -2098,15 +2098,15 @@ final class VCodeApp {
 			return;
 		}
 		final android.app.Dialog dialog = new android.app.Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-		final XmlDesigner designer = new XmlDesigner(act, th, new XmlDesigner.Host() {
+		final XmlDesigner designer = new XmlDesigner(act, new XmlDesigner.Host() {
 			@Override
-			public AlertDialog.Builder dialog(String title) {
-				return dlg(title);
+			public String text() {
+				return text;
 			}
 
 			@Override
-			public void toast(String m) {
-				VCodeApp.this.toast(m);
+			public File file() {
+				return p.doc == null ? null : p.doc.file;
 			}
 
 			@Override
@@ -2117,23 +2117,22 @@ final class VCodeApp {
 			}
 
 			@Override
-			public File file() {
-				return p.doc == null ? null : p.doc.file;
-			}
-
-			@Override
 			public void close() {
 				dialog.dismiss();
 			}
 		});
-		dialog.setContentView(designer);
+		dialog.setContentView(designer.view());
+		dialog.setOnKeyListener((d, key, ev) -> {
+			if (key != android.view.KeyEvent.KEYCODE_BACK) return false;
+			if (ev.getAction() == android.view.KeyEvent.ACTION_UP) designer.back();
+			return true;
+		});
 		dialog.setOnDismissListener(d -> {
 			saveAll(false);
 			scheduleXml();
 		});
 		dialog.show();
 		if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-		designer.load(text);
 	}
 
 	/** Runs an action on the active editor, or says why it can't. */
