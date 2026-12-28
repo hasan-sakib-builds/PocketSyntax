@@ -2097,16 +2097,16 @@ final class VCodeApp {
 			toast("This XML is not a layout, or it has an error");
 			return;
 		}
-		final android.app.Dialog dialog = new android.app.Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-		final XmlDesigner designer = new XmlDesigner(act, new XmlDesigner.Host() {
+		final android.app.Dialog dialog = new android.app.Dialog(act, th.light ? android.R.style.Theme_DeviceDefault_Light_Dialog_NoActionBar : android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+		final XmlDesigner designer = new XmlDesigner(act, th, new XmlDesigner.Host() {
 			@Override
-			public String text() {
-				return text;
+			public AlertDialog.Builder dialog(String title) {
+				return dlg(title);
 			}
 
 			@Override
-			public File file() {
-				return p.doc == null ? null : p.doc.file;
+			public void toast(String m) {
+				VCodeApp.this.toast(m);
 			}
 
 			@Override
@@ -2117,22 +2117,60 @@ final class VCodeApp {
 			}
 
 			@Override
+			public File file() {
+				return p.doc == null ? null : p.doc.file;
+			}
+
+			@Override
 			public void close() {
 				dialog.dismiss();
 			}
+
+			@Override
+			public View topBar(String title, String sub, View... actions) {
+				TextView keepT = titleView, keepS = subView;
+				View bar = VCodeApp.this.topBar(title, sub, actions);
+				titleView = keepT;
+				subView = keepS;
+				return bar;
+			}
+
+			@Override
+			public View iconBtn(int icon, View.OnClickListener l) {
+				return VCodeApp.this.iconBtn(icon, l);
+			}
+
+			@Override
+			public View divider() {
+				return VCodeApp.this.divider();
+			}
+
+			@Override
+			public void backdrop(View v) {
+				paintBackdrop(v, th.bg);
+			}
+
+			@Override
+			public TextView chip(String text, boolean on, View.OnClickListener l) {
+				return VCodeApp.this.chip(text, on, l);
+			}
+
+			@Override
+			public void styleChip(TextView c, boolean on) {
+				VCodeApp.this.styleChip(c, on);
+			}
 		});
-		dialog.setContentView(designer.view());
-		dialog.setOnKeyListener((d, key, ev) -> {
-			if (key != android.view.KeyEvent.KEYCODE_BACK) return false;
-			if (ev.getAction() == android.view.KeyEvent.ACTION_UP) designer.back();
-			return true;
-		});
+		dialog.setContentView(designer);
 		dialog.setOnDismissListener(d -> {
 			saveAll(false);
 			scheduleXml();
 		});
+		if (dialog.getWindow() != null) {
+			dialog.getWindow().setLayout(-1, -1);
+			dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		}
 		dialog.show();
-		if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		designer.load(text);
 	}
 
 	/** Runs an action on the active editor, or says why it can't. */
