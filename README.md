@@ -34,6 +34,11 @@ It runs a real build pipeline (Java compilation → dexing → APK packaging →
 - 📦 **Bundled toolchain** — ships everything needed (compiler, dexer, signer, native `aapt2`), so no external SDK setup is required
 - 🐛 **In-app crash debugger** — any build failure opens a `DebugActivity` with the full stack trace, so you can actually see what broke
 - 🚀 **One-tap install** — installs the built APK straight onto the device
+- 🎨 **Visual layout designer** — drag-and-drop editor for layout XML in a phone mock-up. Open a layout, tap **Design** (or *Design layout* in the project menu). Every change is written straight back into the code editor
+- 🤖 **AI assistant (bring your own key)** — reads, searches and edits project files, asking before each edit. Works with OpenAI-compatible endpoints and Gemini (presets for OpenRouter, Gemini, Groq and DeepSeek)
+- 🔁 **Backup AI providers** — when the main provider hits a rate or daily limit, the assistant switches to the next one automatically, and AI settings show how many requests were used today
+- 🔎 **Secret check** — before a project is uploaded for a GitHub build, files that look like API keys, tokens or private keys are flagged
+- 📚 **Add library** — search Maven Central / Google Maven and add a dependency to `build.gradle` from the project menu
 - 🔒 **Fully offline capable** *(on-device builds)* — works without an internet connection
 
 ---
