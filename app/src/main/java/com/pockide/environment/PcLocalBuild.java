@@ -28,12 +28,20 @@ final class PcLocalBuild {
         StringBuilder sb = new StringBuilder();
         File so = new File(c.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
         if (!so.isFile()) sb.append("libaapt2.so (jniLibs, with extractNativeLibs on)\n");
-        if (!hasAsset(c, "toolchain/android.jar.zip")) sb.append("assets/toolchain/android.jar.zip\n");
-        if (!hasAsset(c, "toolchain/signing.zip")) sb.append("assets/toolchain/signing.zip\n");
         if (!hasClass("org.eclipse.jdt.internal.compiler.batch.Main")) sb.append("ECJ jar\n");
         if (!hasClass("com.android.tools.r8.D8")) sb.append("R8/D8 jar\n");
         if (!hasClass("com.android.apksig.ApkSigner")) sb.append("apksigner jar\n");
         return sb.toString().trim();
+    }
+
+    /** True when the data tools (android.jar, AndroidX, signing key) are packed into the APK. */
+    static boolean bundled(Context c) {
+        return hasAsset(c, "toolchain/android.jar.zip") && hasAsset(c, "toolchain/signing.zip");
+    }
+
+    /** True when the toolchain has to be downloaded before an on-device build can run. */
+    static boolean needsPack(Context c) {
+        return !bundled(c) && !ToolchainPack.installed(c);
     }
 
     static PcResult run(Context ctx, File projectDir, final PcPipeline.Events ev) {
@@ -109,7 +117,9 @@ final class PcLocalBuild {
                 @Override public void progress(String m) { ev.onNote(m); }
             };
 
-            PcResult r = PcPipeline.run(p, new PcBundledTools(ctx), log, ev);
+            if (needsPack(ctx)) return PcResult.fail("The toolchain is not downloaded yet. Open Build > On this phone and tap Download.", 0);
+            PcToolchain tools = bundled(ctx) ? new PcBundledTools(ctx) : new PcDownloadedTools(ctx);
+            PcResult r = PcPipeline.run(p, tools, log, ev);
             if (!r.success) return r;
 
             File out = new File(work, safe(pkg) + "-debug.apk");

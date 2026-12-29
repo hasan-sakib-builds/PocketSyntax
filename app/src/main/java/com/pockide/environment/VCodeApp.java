@@ -4182,11 +4182,12 @@ final class VCodeApp {
 		a.setTypeface(Typeface.DEFAULT_BOLD);
 		card.addView(a);
 		TextView b = tv(missing.length() == 0
-				? "Your project is compiled right here with AAPT2, ECJ and D8. No internet needed. Java projects only."
+				? "Your project is compiled right here with AAPT2, ECJ and D8. After the one-time toolchain download it works without internet. Java projects only."
 				: "Compiles right here with AAPT2, ECJ and D8, with no internet. Some tools are not packed into the app yet. GitHub works in the meantime.", 13, th.muted);
 		b.setPadding(0, dp(4), 0, 0);
 		card.addView(b);
 		buildBody.addView(card);
+		if (!PcLocalBuild.bundled(act)) buildBody.addView(toolchainCard());
 		if (missing.length() > 0) {
 			buildBody.addView(sectionLabel("Not set up yet"));
 			buildBody.addView(messageCard(missing, th.error));
@@ -4198,9 +4199,105 @@ final class VCodeApp {
 				toast("On-device tools are not set up yet. Use GitHub for now.");
 				return;
 			}
+			if (PcLocalBuild.needsPack(act)) {
+				promptToolchain(() -> {
+					saveAll(false);
+					GitHubBuild.startLocal(act, project);
+				});
+				return;
+			}
 			saveAll(false);
 			GitHubBuild.startLocal(act, project);
 		}), bp);
+	}
+
+	private static String mb(long bytes) {
+		return String.format(java.util.Locale.US, "%.0f MB", bytes / 1048576.0);
+	}
+
+	/** Status of the downloaded toolchain, with Download or Remove. */
+	private View toolchainCard() {
+		final boolean on = ToolchainPack.installed(act);
+		LinearLayout card = new LinearLayout(act);
+		card.setOrientation(LinearLayout.VERTICAL);
+		card.setBackground(rounded(th.surface, 16));
+		card.setPadding(dp(14), dp(12), dp(14), dp(12));
+		TextView a = tv("Toolchain", 14, th.fg);
+		a.setTypeface(Typeface.DEFAULT_BOLD);
+		card.addView(a);
+		TextView b = tv(on ? "Downloaded · " + mb(ToolchainPack.diskBytes(act)) + " on this phone. Offline builds work."
+				: "Not downloaded yet · about " + mb(ToolchainPack.SIZE) + ". Needed once for offline builds: Android SDK jar and AndroidX libraries.", 12, th.muted);
+		b.setPadding(0, dp(3), 0, dp(8));
+		card.addView(b);
+		card.addView(textBtn(on ? "Remove from this phone" : "Download", !on, v -> {
+			if (on) {
+				dlg("Remove the toolchain?").setMessage("Offline builds stop working until you download it again. GitHub builds are not affected.")
+						.setPositiveButton("Remove", (d, w) -> {
+							ToolchainPack.remove(act);
+							renderBuild();
+						}).setNegativeButton("Cancel", null).show();
+			} else {
+				downloadToolchain(() -> renderBuild());
+			}
+		}));
+		LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+		lp.setMargins(dp(16), dp(8), dp(16), 0);
+		card.setLayoutParams(lp);
+		return card;
+	}
+
+	/** Asked before the first offline build, when the toolchain is not on the phone yet. */
+	private void promptToolchain(final Runnable afterDownload) {
+		dlg("Toolchain needed")
+				.setMessage("The offline build needs its toolchain (about " + mb(ToolchainPack.SIZE) + "): the Android SDK jar and the AndroidX libraries.\n\nDownload it once. It stays on this phone, and after that builds work without internet.")
+				.setPositiveButton("Download", (d, w) -> downloadToolchain(afterDownload))
+				.setNegativeButton("Not now", null).show();
+	}
+
+	private void downloadToolchain(final Runnable done) {
+		final java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
+		LinearLayout box = new LinearLayout(act);
+		box.setOrientation(LinearLayout.VERTICAL);
+		final TextView msg = tv("Starting…", 13, th.fg);
+		final android.widget.ProgressBar bar = new android.widget.ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal);
+		bar.setMax(1000);
+		box.addView(msg);
+		LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2);
+		bl.topMargin = dp(10);
+		box.addView(bar, bl);
+		final AlertDialog dd = dlg("Downloading toolchain").setView(pad(box)).setCancelable(false)
+				.setNegativeButton("Stop", (x, w) -> cancel.set(true)).show();
+		final long[] last = {0};
+		new Thread(() -> {
+			try {
+				ToolchainPack.download(act, (got, total) -> {
+					long now = System.currentTimeMillis();
+					if (now - last[0] < 150 && got < total) return;
+					last[0] = now;
+					final int pm = (int) (got * 1000 / Math.max(1, total));
+					final String t = mb(got) + " of " + mb(total) + "  (" + (pm / 10) + "%)";
+					main.post(() -> {
+						msg.setText(t);
+						bar.setProgress(pm);
+					});
+				}, cancel);
+				main.post(() -> {
+					dd.dismiss();
+					toast("Toolchain ready");
+					if (done != null) done.run();
+				});
+			} catch (final Exception e) {
+				main.post(() -> {
+					dd.dismiss();
+					if (cancel.get()) {
+						toast("Stopped. Download again to continue where it stopped.");
+						return;
+					}
+					dlg("Download failed").setMessage(e.getMessage() + "\n\nWhat was already downloaded is kept, so the next try continues from there.")
+							.setPositiveButton("OK", null).show();
+				});
+			}
+		}).start();
 	}
 
 	private void renderBuildRun(final GitHubBuild.State s, int tone) {

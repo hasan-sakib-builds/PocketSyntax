@@ -31,7 +31,7 @@ It runs a real build pipeline (Java compilation → dexing → APK packaging →
 - 📝 **Code editor** — syntax highlighting, tabbed files, and a clean dark theme
 - ⚙️ **On-device Gradle build** — compiles Java with ECJ, dexes with R8/D8, packages and signs the APK locally
 - ☁️ **GitHub Actions fallback** — pushes to a repo and triggers a cloud build when the device is limited
-- 📦 **Bundled toolchain** — ships everything needed (compiler, dexer, signer, native `aapt2`), so no external SDK setup is required
+- 📦 **Toolchain on demand** — the app itself stays small. The Android SDK jar and AndroidX libraries (about 42 MB) are downloaded once, the first time you use an offline build, and then live on the phone. No external SDK setup is required
 - 🐛 **In-app crash debugger** — any build failure opens a `DebugActivity` with the full stack trace, so you can actually see what broke
 - 🚀 **One-tap install** — installs the built APK straight onto the device
 - 🎨 **Visual layout designer** — drag-and-drop editor for layout XML in a phone mock-up. Open a layout, tap **Design** (or *Design layout* in the project menu). Every change is written straight back into the code editor
@@ -39,7 +39,7 @@ It runs a real build pipeline (Java compilation → dexing → APK packaging →
 - 🔁 **Backup AI providers** — when the main provider hits a rate or daily limit, the assistant switches to the next one automatically, and AI settings show how many requests were used today
 - 🔎 **Secret check** — before a project is uploaded for a GitHub build, files that look like API keys, tokens or private keys are flagged
 - 📚 **Add library** — search Maven Central / Google Maven and add a dependency to `build.gradle` from the project menu
-- 🔒 **Fully offline capable** *(on-device builds)* — works without an internet connection
+- 🔒 **Offline capable** *(on-device builds)* — after the one-time toolchain download, builds work without an internet connection
 
 ---
 
@@ -51,7 +51,7 @@ There are a few great on-device IDEs out there. Here's where PocketSyntax tries 
 |---|:---:|:---:|:---:|
 | On-device Gradle build | ✅ | ✅ | ✅ |
 | GitHub Actions cloud build | ✅ | ❌ | ❌ |
-| Bundled toolchain (no SDK install) | ✅ | ❌ | ❌ |
+| Toolchain on demand (no SDK install) | ✅ | ❌ | ❌ |
 | Java only *(focused scope)* | ✅ | Kotlin + Java | Kotlin + Java |
 | One-tap APK install | ✅ | ✅ | ✅ |
 | In-app build crash log | ✅ | ⚠️ | ⚠️ |
@@ -79,7 +79,7 @@ There are a few great on-device IDEs out there. Here's where PocketSyntax tries 
 - **Android Gradle Plugin** 8.12.0
 
 ### To run PocketSyntax (on-device)
-- Android device with **`arm64-v8a`** or **`x86_64`** ABI
+- Android device with the **`arm64-v8a`** ABI
 - **Android 8.0 (API 26)+** <!-- VERIFY: confirm minSdk -->
 - Recommended: **4 GB+ RAM** for on-device builds
 
@@ -110,7 +110,7 @@ Once the build succeeds, tap **Install** to install the APK on your device.
 
 ## 🔍 How the build pipeline works
 
-**On-device path:** everything above runs locally using the bundled toolchain.  
+**On-device path:** everything above runs locally using the downloaded toolchain.  
 **Cloud path:** PocketSyntax pushes your project to GitHub and triggers a workflow that runs the same pipeline on a runner, then downloads the resulting APK.
 
 If any step fails, the app opens **`DebugActivity`** with the full stack trace and build log.
@@ -122,7 +122,7 @@ If any step fails, the app opens **`DebugActivity`** with the full stack trace a
 Being honest about what doesn't work yet:
 
 - ❌ **Java only** — Kotlin is not supported by the on-device build path
-- ❌ **No 32-bit-only devices** — `libaapt2.so` is currently built for `arm64-v8a` and `x86_64` only
+- ❌ **No 32-bit-only devices and no x86_64 emulators** — `libaapt2.so` is built for `arm64-v8a` only
 - ❌ **No Compose support** (on-device) <!-- VERIFY: is this true? -->
 - ⚠️ **Large projects may be slow** on-device — use the GitHub Actions path for those
 - ⚠️ **Gradle plugin versions** are constrained by what's bundled
