@@ -23,11 +23,12 @@ final class VPrefs {
 
 	VPrefs(Context c) {
 		sp = c.getSharedPreferences("pockide_prefs", Context.MODE_PRIVATE);
-		theme = sp.getInt("theme", VTheme.EMBER);
-		if (!sp.getBoolean("emberIntro", false)) {
-			// the new home design is built around the Ember theme: switch to it once, the theme picker still changes it back
-			theme = VTheme.EMBER;
-			sp.edit().putInt("theme", theme).putBoolean("emberIntro", true).apply();
+		theme = sp.getInt("theme2", -1);
+		if (theme < 0) {
+			// first start with the two-theme system: keep the light/dark choice the user had before
+			int old = sp.getInt("theme", -1);
+			theme = old == 4 || old == 7 || old == 9 ? VTheme.WHITE : VTheme.DARK;
+			sp.edit().putInt("theme2", theme).apply();
 		}
 		fontSize = sp.getInt("fontSize", 13);
 		fontFamily = sp.getInt("fontFamily", 0);
@@ -130,7 +131,7 @@ final class VPrefs {
 	}
 
 	void save() {
-		sp.edit().putInt("theme", theme).putInt("fontSize", fontSize).putInt("fontFamily", fontFamily).putInt("tabSize", tabSize)
+		sp.edit().putInt("theme2", theme).putInt("fontSize", fontSize).putInt("fontFamily", fontFamily).putInt("tabSize", tabSize)
 				.putBoolean("wrap", wrap).putBoolean("lineNumbers", lineNumbers).putBoolean("autoSave", autoSave)
 				.putBoolean("autoClose", autoClose).putBoolean("brackets", brackets).putBoolean("activeLine", activeLine)
 				.putBoolean("showKeys", showKeys).putBoolean("restoreSession", restoreSession)

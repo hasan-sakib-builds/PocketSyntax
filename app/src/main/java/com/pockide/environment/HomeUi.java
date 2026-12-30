@@ -358,7 +358,7 @@ final class HomeUi {
 		}
 		FrameLayout badge = new FrameLayout(act);
 		badge.setBackground(shape(primary ? 0x26000000 : alpha(th.accent, 0x22), dp(12), 0));
-		badge.addView(icon(kind, 20, primary ? th.onAccent : th.accent), new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+		badge.addView(icon(kind, 20, primary ? th.onAccent : th.accentText), new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
 		c.addView(badge, new LinearLayout.LayoutParams(dp(40), dp(40)));
 		c.addView(new View(act), new LinearLayout.LayoutParams(1, 0, 1f));
 		TextView t = text(title, 16, primary ? th.onAccent : th.fg, true);
@@ -395,8 +395,8 @@ final class HomeUi {
 		if (!all.isEmpty()) {
 			LinearLayout see = row();
 			see.setPadding(dp(10), dp(6), dp(6), dp(6));
-			see.addView(text("See all", 14, th.accent, true));
-			ImageView ar = icon(Ic.ARROW, 16, th.accent);
+			see.addView(text("See all", 14, th.accentText, true));
+			ImageView ar = icon(Ic.ARROW, 16, th.accentText);
 			LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(16), dp(16));
 			alp.leftMargin = dp(6);
 			see.addView(ar, alp);
@@ -420,7 +420,7 @@ final class HomeUi {
 		col.addView(topRow(1));
 		LinearLayout head = row();
 		head.addView(text("Projects", 26, th.fg, true));
-		TextView count = text(String.valueOf(all.size()), 13, th.accent, true);
+		TextView count = text(String.valueOf(all.size()), 13, th.accentText, true);
 		count.setPadding(dp(10), dp(3), dp(10), dp(3));
 		count.setBackground(shape(alpha(th.accent, 0x2A), rad(12), 0));
 		LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
@@ -497,7 +497,7 @@ final class HomeUi {
 			TextView d = text(i < Templates.DESC.length ? Templates.DESC[i] : "", 13, th.muted, false);
 			mid.addView(d);
 			card.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
-			card.addView(icon(Ic.PLUS, 20, th.accent));
+			card.addView(icon(Ic.PLUS, 20, th.accentText));
 			card.setOnClickListener(v -> host.newProject(idx, true));
 			col.addView(card, lp(-1, -2, dp(12)));
 		}
@@ -510,7 +510,7 @@ final class HomeUi {
 	private View tile(int kind, int iconDp, int sizeDp) {
 		FrameLayout f = new FrameLayout(act);
 		f.setBackground(shape(VTheme.blend(th.bg, 0xFF000000, 0.6f), rad(16), alpha(th.accent, 0x33)));
-		f.addView(icon(kind, iconDp, th.accent), new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
+		f.addView(icon(kind, iconDp, th.accentText), new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
 		return f;
 	}
 
@@ -547,7 +547,7 @@ final class HomeUi {
 		mid.addView(name);
 
 		LinearLayout meta = row();
-		TextView pill = text(kind(f), 11, th.accent, true);
+		TextView pill = text(kind(f), 11, th.accentText, true);
 		pill.setPadding(dp(8), dp(2), dp(8), dp(2));
 		pill.setBackground(shape(alpha(th.accent, 0x26), rad(8), 0));
 		meta.addView(pill);
@@ -692,7 +692,7 @@ final class HomeUi {
 		top.setGravity(Gravity.CENTER_HORIZONTAL);
 		FrameLayout logo = new FrameLayout(act);
 		logo.setBackground(shape(0xFF000000, dp(26), alpha(th.accent, 0x44)));
-		logo.addView(icon(Ic.CODE, 44, th.accent), new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
+		logo.addView(icon(Ic.CODE, 44, th.accentText), new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER));
 		top.addView(logo, new LinearLayout.LayoutParams(dp(86), dp(86)));
 		TextView title = text("PocketSyntax", 22, th.fg, true);
 		top.addView(title, lp(-2, -2, dp(12)));
@@ -795,7 +795,7 @@ final class HomeUi {
 			LinearLayout card = column();
 			card.setPadding(dp(16), dp(14), dp(16), dp(12));
 			card.setBackground(shape(th.surface, rad(18), th.border));
-			TextView ver = text("v" + c[0], 13, th.accent, true);
+			TextView ver = text("v" + c[0], 13, th.accentText, true);
 			ver.setPadding(dp(10), dp(3), dp(10), dp(3));
 			ver.setBackground(shape(alpha(th.accent, 0x26), rad(10), 0));
 			card.addView(ver, new LinearLayout.LayoutParams(-2, -2));

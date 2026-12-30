@@ -552,7 +552,7 @@ final class XmlDesigner extends LinearLayout {
 		if (presets != null) {
 			TextView pick = new TextView(ctx);
 			pick.setText("▾");
-			pick.setTextColor(th.accent);
+			pick.setTextColor(th.accentText);
 			pick.setTextSize(13);
 			pick.setPadding(dp(8), 0, dp(2), 0);
 			pick.setOnClickListener(v -> host.dialog(label).setItems(presets, (d, i) -> {

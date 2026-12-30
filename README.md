@@ -34,6 +34,7 @@ It runs a real build pipeline (Java compilation → dexing → APK packaging →
 - 📦 **Toolchain on demand** — the app itself stays small. The Android SDK jar and AndroidX libraries (about 42 MB) are downloaded once, the first time you use an offline build, and then live on the phone. No external SDK setup is required
 - 🐛 **In-app crash debugger** — any build failure opens a `DebugActivity` with the full stack trace, so you can actually see what broke
 - 🚀 **One-tap install** — installs the built APK straight onto the device
+- 🌗 **Two themes** — Dark and White, both with the Sky Blue (`#38BDF8`) brand color. The choice is saved and applies without a restart
 - 🎨 **Visual layout designer** — drag-and-drop editor for layout XML in a phone mock-up. Open a layout, tap **Design** (or *Design layout* in the project menu). Every change is written straight back into the code editor
 - 🤖 **AI assistant (bring your own key)** — reads, searches and edits project files, asking before each edit. Works with OpenAI-compatible endpoints and Gemini (presets for OpenRouter, Gemini, Groq and DeepSeek)
 - 🔁 **Backup AI providers** — when the main provider hits a rate or daily limit, the assistant switches to the next one automatically, and AI settings show how many requests were used today

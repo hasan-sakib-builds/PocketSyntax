@@ -382,7 +382,7 @@ final class VCodeApp {
 			int[] ids = {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL};
 			for (int id : ids) {
 				TextView b = d.getButton(id);
-				if (b != null) b.setTextColor(th.accent);
+				if (b != null) b.setTextColor(th.accentText);
 			}
 			return d;
 		}
@@ -2896,7 +2896,7 @@ final class VCodeApp {
 			r.title.setTypeface(Typeface.MONOSPACE);
 		} else {
 			r.badge.setText(">");
-			r.badge.setTextColor(th.accent);
+			r.badge.setTextColor(th.accentText);
 			r.title.setTypeface(Typeface.DEFAULT);
 		}
 		r.title.setText(it.title);
