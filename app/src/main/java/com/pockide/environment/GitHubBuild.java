@@ -209,6 +209,12 @@ final class GitHubBuild {
 
 	/** Builds on this phone with the PcLocalBuild engine. Shares the state and the build sheet with the GitHub build. */
 	static void startLocal(final Context ctx, final File dir) {
+		String why = PcGradle.needsGradle(dir);
+		if (why != null && isGradleProject(dir) && token(ctx).length() > 0) {
+			android.widget.Toast.makeText(ctx, "This project has " + why + ". Building on GitHub.", android.widget.Toast.LENGTH_LONG).show();
+			start(ctx, dir, token(ctx));
+			return;
+		}
 		synchronized (LOCK) {
 			if (S.phase == RUNNING) return;
 			S.phase = RUNNING;

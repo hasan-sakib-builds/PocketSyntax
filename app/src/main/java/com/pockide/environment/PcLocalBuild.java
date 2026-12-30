@@ -60,11 +60,22 @@ final class PcLocalBuild {
             String gradle = read(new File(app, "build.gradle"));
             if (gradle.length() == 0) gradle = read(new File(app, "build.gradle.kts"));
 
+            gradle = PcGradle.forDebug(gradle);
+
             PcProject p = new PcProject();
-            String pkg = find(gradle, "(?:namespace|applicationId)\\s*=?\\s*['\"]([^'\"]+)['\"]", null);
+            String pkg = PcGradle.text(gradle, "namespace");
             if (pkg == null) pkg = find(read(manifest), "package\\s*=\\s*\"([^\"]+)\"", null);
+            String appId = PcGradle.text(gradle, "applicationId");
+            if (pkg == null) pkg = appId;
             if (pkg == null) return PcResult.fail("Package name not found in app/build.gradle (namespace)", 0);
             p.packageName = pkg;
+            p.applicationId = appId != null ? appId : pkg;
+            String suffix = PcGradle.text(gradle, "applicationIdSuffix");
+            if (suffix != null) p.applicationId += suffix;
+            p.buildConfigFields.putAll(PcGradle.buildConfigFields(gradle));
+            if (gradle.contains("productFlavors")) p.note("Product flavors are not supported yet; values may come from the wrong flavor.");
+            if (gradle.contains("annotationProcessor") || gradle.contains("kapt") || gradle.contains("ksp"))
+                p.note("Annotation processors (Room, Glide, Hilt etc.) do not run in the on-device build. Use the GitHub build.");
             p.minSdk = Math.max(21, num(gradle, "minSdk(?:Version)?\\s*=?\\s*(\\d+)", 21));
             p.targetSdk = num(gradle, "targetSdk(?:Version)?\\s*=?\\s*(\\d+)", 33);
             p.versionCode = num(gradle, "versionCode\\s*=?\\s*(\\d+)", 1);
@@ -78,6 +89,7 @@ final class PcLocalBuild {
             String mf = read(manifest);
             if (!mf.contains("package=")) mf = mf.replaceFirst("<manifest", "<manifest package=\"" + pkg + "\"");
             File patched = new File(work, "AndroidManifest.xml");
+            mf = mf.replace("${applicationId}", p.applicationId);
             writeText(patched, mf);
             p.manifest = patched;
 

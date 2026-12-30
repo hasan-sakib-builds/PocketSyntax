@@ -40,6 +40,7 @@ final class PcAapt2 implements PcStep {
         cmd.add("--target-sdk-version"); cmd.add(String.valueOf(p.targetSdk));
         cmd.add("--version-code");       cmd.add(String.valueOf(p.versionCode));
         cmd.add("--version-name");       cmd.add(p.versionName);
+        if (!p.appId().equals(p.packageName)) { cmd.add("--rename-manifest-package"); cmd.add(p.appId()); }
         cmd.add("-I"); cmd.add(c.toolchain.androidJar().getAbsolutePath());
         if (p.assetsDir != null && p.assetsDir.isDirectory()) { cmd.add("-A"); cmd.add(p.assetsDir.getAbsolutePath()); }
         for (PcLib lib : p.libraries) {            // assets that come inside AARs (project assets win on a name clash)

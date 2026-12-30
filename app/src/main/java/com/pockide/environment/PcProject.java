@@ -14,6 +14,9 @@ final class PcProject {
     public final List<PcLib> libraries = new ArrayList<>();
 
     public String packageName = "com.example.app";
+    public String applicationId;                  // installed package id; packageName is the namespace
+    public final java.util.Map<String, String[]> buildConfigFields = new java.util.LinkedHashMap<>();
+    String appId() { return applicationId != null ? applicationId : packageName; }
     public int minSdk = 21;
     public int targetSdk = 33;
     public int versionCode = 1;
