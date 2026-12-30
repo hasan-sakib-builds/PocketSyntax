@@ -95,7 +95,7 @@ final class PcMavenResolver {
         if (!gradle.isFile()) gradle = new File(projectDir, "app/build.gradle.kts");
         if (!gradle.isFile()) return r;
         String script;
-        try { script = readText(gradle); } catch (Exception e) { return r; }
+        try { script = PcCatalog.expand(projectDir, readText(gradle)); } catch (Exception e) { return r; }
         script = script.replaceAll("(?s)/\\*.*?\\*/", "");
         for (String raw : script.split("\n")) {
             String line = raw.replaceAll("//.*$", "");

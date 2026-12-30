@@ -60,7 +60,7 @@ final class PcLocalBuild {
             String gradle = read(new File(app, "build.gradle"));
             if (gradle.length() == 0) gradle = read(new File(app, "build.gradle.kts"));
 
-            gradle = PcGradle.forDebug(gradle);
+            gradle = PcCatalog.expand(projectDir, PcGradle.forDebug(gradle));
 
             PcProject p = new PcProject();
             String pkg = PcGradle.text(gradle, "namespace");

@@ -12,7 +12,6 @@ final class PcGradle {
     /** Why this project needs real Gradle, or null if the on-device build can try it. */
     static String needsGradle(java.io.File dir) {
         if (hasKotlin(dir, 0)) return "Kotlin files";
-        if (new java.io.File(dir, "gradle/libs.versions.toml").isFile()) return "a version catalog";
         String g = forDebug(read(new java.io.File(dir, "app/build.gradle")) + "\n" + read(new java.io.File(dir, "app/build.gradle.kts")));
         if (Pattern.compile("\\b(annotationProcessor|kapt|ksp)\\b").matcher(g).find()) return "annotation processors";
         if (Pattern.compile("\\bproject\\s*\\(").matcher(g).find()) return "more than one module";
