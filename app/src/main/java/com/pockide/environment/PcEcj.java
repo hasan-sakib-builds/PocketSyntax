@@ -38,6 +38,9 @@ class PcEcj implements PcStep {
         for (PcLib lib : p.libraries) {
             for (File jar : lib.allJars()) cp.append(':').append(jar.getAbsolutePath());
         }
+        if (PcKotlinc.classes(c).isDirectory()) cp.append(':').append(PcKotlinc.classes(c).getAbsolutePath());
+        File kotlinStdlib = PcKotlinc.stdlib(c);
+        if (kotlinStdlib != null) cp.append(':').append(kotlinStdlib.getAbsolutePath());
         File stubs = c.toolchain.lambdaStubs();
         if (stubs != null) cp.append(':').append(stubs.getAbsolutePath());
 

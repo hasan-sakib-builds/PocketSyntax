@@ -19,6 +19,11 @@ class PcD8 implements PcStep {
 
         List<Path> programs = new ArrayList<>();
         for (File f : PcFs.collect(c.classesDir, ".class")) programs.add(f.toPath());
+        if (PcKotlinc.classes(c).isDirectory()) {
+            for (File f : PcFs.collect(PcKotlinc.classes(c), ".class")) programs.add(f.toPath());
+            File kotlinStdlib = PcKotlinc.stdlib(c);
+            if (kotlinStdlib != null) programs.add(kotlinStdlib.toPath());
+        }
         // AndroidX libs: merge the prebuilt .dex (fast, little memory). Anything else is dexed from its jar.
         File dexRoot = c.toolchain.androidxDexDir();
         int prebuilt = 0;

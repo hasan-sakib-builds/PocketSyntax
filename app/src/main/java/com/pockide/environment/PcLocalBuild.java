@@ -53,8 +53,8 @@ final class PcLocalBuild {
             if (!manifest.isFile()) return PcResult.fail("app/src/main/AndroidManifest.xml not found", 0);
 
             File kotlinCheck = new File(main, "kotlin");
-            if (kotlinCheck.isDirectory() || !PcFs.collect(new File(main, "java"), ".kt").isEmpty()) {
-                return PcResult.fail("Kotlin files found. The on-device build compiles Java only.", 0);
+            if (!PcKotlinc.available() && (kotlinCheck.isDirectory() || !PcFs.collect(new File(main, "java"), ".kt").isEmpty())) {
+                return PcResult.fail("Kotlin files found. Kotlin on the phone needs Android 8 or newer. Use the GitHub build.", 0);
             }
 
             String gradle = read(new File(app, "build.gradle"));
