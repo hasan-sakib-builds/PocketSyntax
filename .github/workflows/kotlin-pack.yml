@@ -1,0 +1,23 @@
+name: Kotlin pack
+on:
+  push:
+    branches: [kotlin-pack]
+    paths: ['kotlinpack/**', '.github/workflows/kotlin-pack.yml']
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Build and release
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew -p kotlinpack assembleRelease 2>&1 | tee log || { m=$(grep -A10 "What went wrong" log | head -20 | tr '\n' ' '); echo "::error::$m"; exit 1; }
+          cp kotlinpack/build/outputs/apk/release/*.apk kotlin-compiler-2.4.0.apk
+          gh release create kotlin-pack-2.4.0 kotlin-compiler-2.4.0.apk --title "Kotlin compiler pack 2.4.0" --notes "kotlinc-android 2.4.0 (Apache-2.0), downloaded by PocketSyntax."

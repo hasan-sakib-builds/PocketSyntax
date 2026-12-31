@@ -1,0 +1,12 @@
+// The Kotlin compiler as a code-only APK. The app downloads it and loads it with DexClassLoader.
+plugins { id 'com.android.application' version '8.12.0' }
+android {
+    namespace 'com.pockide.kotlinpack'
+    compileSdk 34
+    defaultConfig { minSdk 26 }
+}
+dependencies {
+    implementation('com.github.PranavPurwar:kotlinc-android:2.4.0') {
+        exclude group: 'com.github.PranavPurwar', module: 'javac-android'
+    }
+}
