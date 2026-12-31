@@ -10,8 +10,8 @@ final class PcKotlinc implements PcStep {
     private static final String COMPILER = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler";
 
     private static final String PACK = "kotlin-compiler-" + VERSION + ".apk";
-    private static final String PACK_URL = "https://github.com/hasan-sakib-builds/PocketSyntax/releases/download/kotlin-pack-" + VERSION + "/" + PACK;
-    private static final String PACK_SHA256 = "4221192beffa1f693124e4b241253dad3fcc684e5ebdca7e07cd001a02d38954";
+    private static final String PACK_URL = "https://github.com/hasan-sakib-builds/PocketSyntax/releases/download/kotlin-pack-" + VERSION + "-r2/" + PACK;
+    private static final String PACK_SHA256 = "9742b194fb38ae7cc31dfaf2409fb43f261016de1eb95db8be324a5e68d68939";
     private static ClassLoader loader;
 
     /** The compiler is downloaded on first use; its dex needs Android 8. */
@@ -22,7 +22,7 @@ final class PcKotlinc implements PcStep {
         File pack = new File(c.project.workDir.getParentFile(), PACK);
         if (!PACK_SHA256.equals(sha256(pack))) {
             pack.delete();
-            download(PACK_URL, pack, "Kotlin compiler (22 MB, once)");
+            download(PACK_URL, pack, "Kotlin compiler (23 MB, once)");
             if (!PACK_SHA256.equals(sha256(pack))) {
                 pack.delete();
                 throw new PcException("The downloaded Kotlin compiler is damaged. Try again.");
