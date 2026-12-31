@@ -10,7 +10,7 @@ android {
 
 	defaultConfig {
 		applicationId 'com.pockide.environment'
-		minSdk 21
+		minSdk 26
 		targetSdk 34
 		versionCode 11
 		versionName '2.11'
