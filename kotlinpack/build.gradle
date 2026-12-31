@@ -6,6 +6,8 @@ android {
     defaultConfig { minSdk 26 }
 }
 dependencies {
+    // The compiler needs coroutines at run time and does not bring them itself.
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2'
     implementation('com.github.PranavPurwar:kotlinc-android:2.4.0') {
         exclude group: 'com.github.PranavPurwar', module: 'javac-android'
     }
