@@ -46,7 +46,10 @@ android {
 }
 
 dependencies {
-	implementation 'com.github.PranavPurwar:kotlinc-android:2.4.0'
+	implementation('com.github.PranavPurwar:kotlinc-android:2.4.0') {
+		// Java is compiled by ECJ, so the second Java compiler is left out.
+		exclude group: 'com.github.PranavPurwar', module: 'javac-android'
+	}
 	// On-device build tools: ECJ, D8/R8 and the pre-Oreo ApkSigner (see app/libs).
 	implementation fileTree(dir: 'libs', include: ['*.jar'])
 	implementation 'androidx.appcompat:appcompat:1.7.1'
