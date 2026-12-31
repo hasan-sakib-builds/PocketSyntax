@@ -4182,7 +4182,7 @@ final class VCodeApp {
 		a.setTypeface(Typeface.DEFAULT_BOLD);
 		card.addView(a);
 		TextView b = tv(missing.length() == 0
-				? "Your project is compiled right here with AAPT2, ECJ and D8. After the one-time toolchain download it works without internet. Java projects only."
+				? "Your project is compiled right here with AAPT2, ECJ and D8. After the one-time toolchain download it works without internet. Java and Kotlin are supported. Kotlin needs Android 8+ and downloads its compiler (23 MB) on the first Kotlin build."
 				: "Compiles right here with AAPT2, ECJ and D8, with no internet. Some tools are not packed into the app yet. GitHub works in the meantime.", 13, th.muted);
 		b.setPadding(0, dp(4), 0, 0);
 		card.addView(b);
