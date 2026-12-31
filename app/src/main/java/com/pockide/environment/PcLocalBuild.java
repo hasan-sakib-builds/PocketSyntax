@@ -53,7 +53,7 @@ final class PcLocalBuild {
             if (!manifest.isFile()) return PcResult.fail("app/src/main/AndroidManifest.xml not found", 0);
 
             File kotlinCheck = new File(main, "kotlin");
-            if (kotlinCheck.isDirectory() || !PcFs.collect(new File(main, "java"), ".kt").isEmpty()) {
+            if (!PcKotlinc.available() && (kotlinCheck.isDirectory() || !PcFs.collect(new File(main, "java"), ".kt").isEmpty())) {
                 return PcResult.fail("Kotlin files found. The on-device build compiles Java only.", 0);
             }
 

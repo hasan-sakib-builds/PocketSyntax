@@ -41,7 +41,7 @@ final class PcPipeline {
             PcCtx ctx = new PcCtx(project, tools, log);
             PcFs.reset(ctx.binDir);
 
-            List<PcStep> steps = Arrays.<PcStep>asList(new PcManifestMerge(), new PcAapt2(), new PcBuildConfig(), new PcEcj(), new PcD8(), new PcPackage(), new PcSign());
+            List<PcStep> steps = Arrays.<PcStep>asList(new PcManifestMerge(), new PcAapt2(), new PcBuildConfig(), new PcKotlinc(), new PcEcj(), new PcD8(), new PcPackage(), new PcSign());
             for (PcStep s : steps) {
                 if (ev.isCancelled()) throw new PcException("Stopped.");
                 ev.onStepStart(s.name());
